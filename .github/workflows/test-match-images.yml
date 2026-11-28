@@ -3,15 +3,15 @@ name: Uppdatera matchbilder och IPTV-logotyper
 
 on:
   schedule:
-    # Vintertid: 08:00, 14:00 och 17:00 svensk tid
-    - cron: '0 7 * * *'
-    - cron: '0 13 * * *'
-    - cron: '0 16 * * *'
+    # Vintertid (UTC+1): 08:17, 14:17 och 17:17
+    - cron: '17 7 * * *'
+    - cron: '17 13 * * *'
+    - cron: '17 16 * * *'
 
-    # Sommartid: 08:00, 14:00 och 17:00 svensk tid
-    - cron: '0 6 * * *'
-    - cron: '0 12 * * *'
-    - cron: '0 15 * * *'
+    # Sommartid (UTC+2): 08:17, 14:17 och 17:17
+    - cron: '17 6 * * *'
+    - cron: '17 12 * * *'
+    - cron: '17 15 * * *'
 
   workflow_dispatch:
 
@@ -45,27 +45,20 @@ jobs:
           UTC_HOUR=$(echo "$SCHEDULE" | awk '{print $2}')
           OFFSET=$(TZ=Europe/Stockholm date +%z)
 
-          OFFSET_SIGN=${OFFSET:0:1}
-          OFFSET_VALUE=${OFFSET:1:2}
-
-          OFFSET_HOURS=$((10#$OFFSET_VALUE))
-
-          if [ "$OFFSET_SIGN" = "-" ]; then
-            OFFSET_HOURS=$((-OFFSET_HOURS))
-          fi
-
-          UTC_HOUR=$((10#$UTC_HOUR))
-          LOCAL_HOUR=$(((UTC_HOUR + OFFSET_HOURS + 24) % 24))
-
-          echo "Beräknad svensk schematid: ${LOCAL_HOUR}:00"
-
-          if [[ "$LOCAL_HOUR" =~ ^(8|14|17)$ ]]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "Schemalagd körning godkänd."
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Denna UTC-tid gäller inte svensk schematid."
-          fi
+          case "${OFFSET}:${UTC_HOUR}" in
+            +0100:7|+0100:13|+0100:16)
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              echo "Vintertid: schemalagd körning godkänd."
+              ;;
+            +0200:6|+0200:12|+0200:15)
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              echo "Sommartid: schemalagd körning godkänd."
+              ;;
+            *)
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              echo "Denna UTC-tid gäller inte svensk lokal tid."
+              ;;
+          esac
 
       - name: Hämta repository
         if: steps.time.outputs.run == 'true'
